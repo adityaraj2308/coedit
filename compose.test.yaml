@@ -1,0 +1,6 @@
+# Explicit loopback-only ports for acceptance tests that pin clients to distinct nodes.
+services:
+  backend-a:
+    ports: ["127.0.0.1:8081:8080"]
+  backend-b:
+    ports: ["127.0.0.1:8082:8080"]

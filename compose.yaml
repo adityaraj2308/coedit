@@ -1,0 +1,134 @@
+name: coedit
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: infra/backend.Dockerfile
+  restart: unless-stopped
+  environment: &backend-env
+    DATABASE_URL: jdbc:postgresql://postgres:5432/coedit
+    DB_USER: coedit
+    DB_PASSWORD: ${DB_PASSWORD:?Run python3 scripts/init-env.py first}
+    JWT_SECRET: ${JWT_SECRET:?Run python3 scripts/init-env.py first}
+    REDIS_HOST: redis
+    APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8088}
+    COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    MAX_SESSIONS_PER_USER: ${MAX_SESSIONS_PER_USER:-12}
+    SMTP_HOST: ${SMTP_HOST:-mailpit}
+    SMTP_PORT: ${SMTP_PORT:-1025}
+    SMTP_USERNAME: ${SMTP_USERNAME:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    SMTP_AUTH: ${SMTP_AUTH:-false}
+    SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+    MAIL_FROM: ${MAIL_FROM:-CoEdit <noreply@coedit.local>}
+    VERIFY_MINUTES: ${VERIFY_MINUTES:-1440}
+    RESET_MINUTES: ${RESET_MINUTES:-30}
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  healthcheck:
+    test:
+      [
+        CMD-SHELL,
+        "wget -q -O /dev/null http://localhost:9090/actuator/health/readiness || exit 1",
+      ]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 40s
+  mem_limit: 1g
+  stop_grace_period: 30s
+services:
+  mailpit:
+    image: axllent/mailpit:v1.30.6
+    restart: unless-stopped
+    ports: ["127.0.0.1:8025:8025"]
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: coedit
+      POSTGRES_USER: coedit
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run initialization}
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U coedit -d coedit"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command:
+      [
+        redis-server,
+        --save,
+        "",
+        --appendonly,
+        "no",
+        --maxmemory,
+        128mb,
+        --maxmemory-policy,
+        allkeys-lru,
+      ]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  backend-a:
+    <<: *backend
+  backend-b:
+    <<: *backend
+  web:
+    build:
+      context: .
+      dockerfile: infra/frontend.Dockerfile
+    restart: unless-stopped
+    ports: ["127.0.0.1:8088:80"]
+    depends_on:
+      backend-a:
+        condition: service_healthy
+      backend-b:
+        condition: service_healthy
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      [
+        --config.file=/etc/prometheus/prometheus.yml,
+        --storage.tsdb.retention.time=7d,
+      ]
+    ports: ["127.0.0.1:9091:9090"]
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+  grafana:
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Run initialization}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/coedit.json:/var/lib/grafana/dashboards/coedit.json:ro
+      - grafana-data:/var/lib/grafana
+  tests:
+    image: gradle:8.14.3-jdk21
+    profiles: [test]
+    # Testcontainers needs the host Docker socket; this is a local test-only service.
+    user: root
+    working_dir: /src/backend
+    volumes:
+      - .:/src
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts: [host.docker.internal:host-gateway]
+    command: [gradle, --no-daemon, test]
+volumes:
+  postgres-data:
+  prometheus-data:
+  grafana-data:

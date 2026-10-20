@@ -1,0 +1,174 @@
+# Standalone production stack; do not combine with local or test Compose files.
+name: coedit-production
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: coedit
+      POSTGRES_USER: coedit
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run initialization}
+    volumes:
+    - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -U coedit -d coedit
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command:
+    - redis-server
+    - --save
+    - ''
+    - --appendonly
+    - 'no'
+    - --maxmemory
+    - 128mb
+    - --maxmemory-policy
+    - allkeys-lru
+    healthcheck:
+      test:
+      - CMD
+      - redis-cli
+      - ping
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  backend-a:
+    build: &id001
+      context: .
+      dockerfile: infra/backend.Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/coedit
+      DB_USER: coedit
+      DB_PASSWORD: ${DB_PASSWORD:?Run python3 scripts/init-env.py first}
+      JWT_SECRET: ${JWT_SECRET:?Run python3 scripts/init-env.py first}
+      REDIS_HOST: redis
+      APP_ORIGIN: https://${DOMAIN:?Set DOMAIN without a scheme}
+      COOKIE_SECURE: 'true'
+      MAX_SESSIONS_PER_USER: ${MAX_SESSIONS_PER_USER:-12}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: 'true'
+      SMTP_STARTTLS: 'true'
+      MAIL_FROM: ${MAIL_FROM:-noreply@example.invalid}
+      VERIFY_MINUTES: ${VERIFY_MINUTES:-1440}
+      RESET_MINUTES: ${RESET_MINUTES:-30}
+      SIGNUP_ENABLED: ${SIGNUP_ENABLED:-false}
+      COEDIT_PRODUCTION: 'true'
+    depends_on: &id002
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck: &id003
+      test:
+      - CMD-SHELL
+      - wget -q -O /dev/null http://localhost:9090/actuator/health/readiness || exit
+        1
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    mem_limit: 1g
+    stop_grace_period: 30s
+  backend-b:
+    build: *id001
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/coedit
+      DB_USER: coedit
+      DB_PASSWORD: ${DB_PASSWORD:?Run python3 scripts/init-env.py first}
+      JWT_SECRET: ${JWT_SECRET:?Run python3 scripts/init-env.py first}
+      REDIS_HOST: redis
+      APP_ORIGIN: https://${DOMAIN:?Set DOMAIN without a scheme}
+      COOKIE_SECURE: 'true'
+      MAX_SESSIONS_PER_USER: ${MAX_SESSIONS_PER_USER:-12}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: 'true'
+      SMTP_STARTTLS: 'true'
+      MAIL_FROM: ${MAIL_FROM:-noreply@example.invalid}
+      VERIFY_MINUTES: ${VERIFY_MINUTES:-1440}
+      RESET_MINUTES: ${RESET_MINUTES:-30}
+      SIGNUP_ENABLED: ${SIGNUP_ENABLED:-false}
+      COEDIT_PRODUCTION: 'true'
+    depends_on: *id002
+    healthcheck: *id003
+    mem_limit: 1g
+    stop_grace_period: 30s
+  web:
+    build:
+      context: .
+      dockerfile: infra/frontend.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      backend-a:
+        condition: service_healthy
+      backend-b:
+        condition: service_healthy
+    volumes:
+    - ./infra/nginx.production.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+    - default
+    - edge
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+    - --config.file=/etc/prometheus/prometheus.yml
+    - --storage.tsdb.retention.time=7d
+    volumes:
+    - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    - prometheus-data:/prometheus
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Run initialization}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    volumes:
+    - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+    - ./infra/grafana/coedit.json:/var/lib/grafana/dashboards/coedit.json:ro
+    - grafana-data:/var/lib/grafana
+    restart: unless-stopped
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    ports:
+    - 80:80
+    - 443:443
+    - 443:443/udp
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?Set certificate contact email}
+    volumes:
+    - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+    - caddy-data:/data
+    - caddy-config:/config
+    depends_on:
+    - web
+    networks:
+      edge:
+        ipv4_address: 172.30.60.2
+volumes:
+  postgres-data: null
+  prometheus-data: null
+  grafana-data: null
+  caddy-data: null
+  caddy-config: null
+networks:
+  edge:
+    ipam:
+      config:
+      - subnet: 172.30.60.0/24

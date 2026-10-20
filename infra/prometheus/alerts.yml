@@ -1,0 +1,18 @@
+groups:
+  - name: coedit
+    rules:
+      - alert: CollaborationNodeDown
+        expr: up{job="coedit"} == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: "A collaboration node is unavailable"}
+      - alert: CollaborationErrors
+        expr: sum(rate(collaboration_errors_total[5m])) > 1
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Collaboration errors exceed one per second"}
+      - alert: SlowSynchronization
+        expr: histogram_quantile(0.95, sum by(le)(rate(sync_duration_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Sync response p95 exceeds one second"}
