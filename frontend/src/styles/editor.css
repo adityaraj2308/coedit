@@ -1,0 +1,420 @@
+/* CRDT block editor: transparent mirror holds stable remote selection anchors. */
+.blocks {
+  padding-top: 1px;
+}
+.block-wrap {
+  position: relative;
+  margin: 6px 0;
+}
+.block-tools {
+  position: absolute;
+  left: -48px;
+  top: 4px;
+  display: flex;
+  gap: 0;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.block-tools > .icon {
+  width: 22px;
+  height: 25px;
+}
+.block-wrap:hover .block-tools,
+.block-wrap:focus-within .block-tools {
+  opacity: 1;
+}
+.block-comment {
+  position: absolute;
+  right: -30px;
+  top: 4px;
+  opacity: 0;
+  width: 23px;
+  height: 23px;
+}
+.block-wrap:hover .block-comment,
+.block-comment:focus {
+  opacity: 1;
+}
+.block-content {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  position: relative;
+}
+.text-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.blocks textarea {
+  display: block;
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.95;
+  font-weight: 400;
+  resize: none;
+  overflow: hidden;
+  padding: 4px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  color: var(--text);
+  min-height: 35px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 2;
+}
+.blocks textarea:read-only {
+  cursor: text;
+}
+.blocks textarea::placeholder {
+  color: #b0b3bd;
+}
+.blocks textarea:focus-visible {
+  outline: none;
+}
+.cursor-mirror {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.95;
+  padding: 4px 0;
+  color: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 2;
+}
+.remote-selection {
+  background: #c9cdf866;
+}
+.remote-caret {
+  display: inline-block;
+  position: relative;
+  width: 0;
+  height: 1.3em;
+  border-left: 1.5px solid #8375c5;
+  vertical-align: text-bottom;
+}
+.remote-caret b {
+  position: absolute;
+  bottom: 100%;
+  left: -1px;
+  background: #8375c5;
+  color: #fff;
+  padding: 2px 5px;
+  border-radius: 3px 3px 3px 0;
+  font-size: 9px;
+  line-height: 1.4;
+  font-weight: 500;
+  white-space: nowrap;
+  z-index: 4;
+}
+.kind-heading {
+  margin-top: 25px;
+  margin-bottom: 8px;
+}
+.kind-heading textarea,
+.kind-heading .cursor-mirror {
+  font-family: "Manrope", sans-serif;
+  font-size: 19px;
+  line-height: 1.6;
+  letter-spacing: -0.025em;
+  font-weight: 650;
+}
+.kind-heading textarea {
+  min-height: 38px;
+}
+.kind-quote {
+  border-left: 2px solid #a5afd9;
+  padding-left: 19px;
+  margin: 21px 0 27px;
+}
+.kind-quote textarea,
+.kind-quote .cursor-mirror {
+  font-size: 14px;
+  font-style: italic;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.kind-quote .cursor-mirror {
+  color: transparent;
+}
+.kind-code {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 15px 19px;
+  margin: 23px 0;
+}
+.kind-code textarea,
+.kind-code .cursor-mirror {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.9;
+  color: #697799;
+}
+.kind-code .cursor-mirror {
+  color: transparent;
+}
+.check-box {
+  width: 13px;
+  height: 13px;
+  min-width: 13px;
+  border: 1px solid #c6cbda;
+  border-radius: 3px;
+  padding: 0;
+  margin-top: 12px;
+  color: white;
+}
+.check-box.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.kind-checklist textarea,
+.kind-checklist .cursor-mirror {
+  font-size: 13px;
+  line-height: 1.9;
+}
+.kind-checklist .check-box.checked + .text-wrap textarea {
+  color: var(--muted);
+}
+.list-marker {
+  font-size: 14px;
+  line-height: 1.95;
+  padding-top: 4px;
+  width: 16px;
+  color: var(--muted);
+}
+.divider {
+  margin: 24px 0;
+}
+.new-block {
+  justify-content: flex-start;
+  font-size: 11px;
+  color: var(--subtle);
+  padding: 12px 0;
+  border-radius: 4px;
+  width: 100%;
+  margin-top: 12px;
+  gap: 7px;
+}
+.new-block > span {
+  margin-left: auto;
+  font-size: 10px;
+  opacity: 0.6;
+}
+.new-block:hover {
+  background: none;
+  color: var(--accent);
+}
+.empty-block {
+  margin: 30px 0;
+  font-size: 15px;
+}
+.block-menu {
+  position: absolute;
+  left: -10px;
+  top: 35px;
+  background: var(--bg);
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  width: 205px;
+  z-index: 15;
+}
+.block-menu button {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.block-menu button > svg:last-child:not(:first-child) {
+  margin-left: auto;
+}
+.block-menu button > svg {
+  color: var(--muted);
+}
+.block-menu hr {
+  margin: 4px;
+}
+.notice {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 10px 13px;
+  border-radius: 6px;
+  font-size: 11px;
+  margin: 10px 20px;
+}
+.blocks .notice {
+  margin: 0 0 20px;
+}
+.notice.error {
+  background: #fcedee;
+  color: #ac4a52;
+}
+.notice.offline {
+  background: #fcf7ec;
+  color: #a28855;
+}
+.notice .icon {
+  margin-left: auto;
+}
+.editor-skeleton {
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.editor-skeleton i {
+  height: 16px;
+  border-radius: 4px;
+  background: var(--surface2);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.editor-skeleton i:nth-child(2) {
+  width: 85%;
+}
+.editor-skeleton i:nth-child(3) {
+  width: 93%;
+}
+.editor-skeleton i:nth-child(4) {
+  width: 55%;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+.spinner {
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.document-page h1,
+.share-summary strong {
+  overflow-wrap: anywhere;
+}
+
+/* Preserve the theme while allowing a comfortable desktop writing measure. */
+.document-page {
+  width: min(100%, 1100px);
+  max-width: 1100px;
+  padding-inline: clamp(24px, 4vw, 56px);
+  box-sizing: border-box;
+}
+.document-page h1 {
+  overflow-wrap: anywhere;
+}
+.document-page.comfortable {
+  max-width: 840px;
+}
+.block-content,
+.text-wrap {
+  min-width: 0;
+}
+.block-content textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 5px;
+  border-radius: 3px;
+}
+.format-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 24px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.format-toolbar select {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+}
+.presence-follow {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+  position: relative;
+}
+.presence-follow::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 7px;
+  height: 7px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--peer-color);
+}
+.remote-caret {
+  border-color: var(--peer-color, var(--accent));
+}
+.remote-caret b {
+  background: var(--peer-color, var(--accent));
+}
+.remote-selection {
+  background: color-mix(
+    in srgb,
+    var(--peer-color, var(--accent)) 22%,
+    transparent
+  );
+}
+@media (max-width: 600px) {
+  .document-page {
+    padding-inline: 24px;
+  }
+  .format-toolbar {
+    gap: 6px;
+  }
+}
+
+/* Cursor strokes do not add width to the textarea mirror. */
+.remote-caret {
+  border-left: 0;
+}
+.remote-caret::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  border-left: 1.5px solid var(--peer-color, var(--accent));
+}
+
+.title-alignment {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 12px;
+}
+.title-alignment .icon {
+  width: 36px;
+  height: 36px;
+}
+.title-alignment [aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  outline: 1px solid currentColor;
+}

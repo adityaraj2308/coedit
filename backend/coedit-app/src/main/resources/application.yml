@@ -1,0 +1,71 @@
+server:
+  port: 8080
+  shutdown: graceful
+  forward-headers-strategy: framework
+spring:
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+      mail.smtp.starttls.required: ${SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/coedit}
+    username: ${DB_USER:coedit}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 16
+      connection-timeout: 5000
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 1s
+  jackson:
+    default-property-inclusion: non_null
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+coedit:
+  signup-enabled: ${SIGNUP_ENABLED:true}
+  production: ${COEDIT_PRODUCTION:false}
+  public-url: ${APP_ORIGIN:http://localhost:8088}
+  mail-from: ${MAIL_FROM:CoEdit <noreply@coedit.local>}
+  verify-minutes: ${VERIFY_MINUTES:1440}
+  reset-minutes: ${RESET_MINUTES:30}
+  jwt-secret: ${JWT_SECRET}
+  origin: ${APP_ORIGIN:http://localhost:8088}
+  cookie-secure: ${COOKIE_SECURE:false}
+  max-sessions-per-user: ${MAX_SESSIONS_PER_USER:12}
+management:
+  server:
+    port: 9090
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    distribution:
+      percentiles-histogram:
+        sync_duration: true
+        websocket_message_latency: true
+        snapshot_creation_duration: true
+  tracing:
+    sampling:
+      probability: 0.1
+logging:
+  structured:
+    format:
+      console: logstash

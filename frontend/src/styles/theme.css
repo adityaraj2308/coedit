@@ -1,0 +1,69 @@
+/* Themes and smaller screens */
+[data-theme="dark"] {
+  --bg: #191b22;
+  --surface: #1f222b;
+  --surface2: #292d39;
+  --sidebar: #1c1e27;
+  --text: #e0e2e9;
+  --muted: #979cac;
+  --subtle: #a0a7b8;
+  --border: #2d303c;
+  --accent: #8b96ec;
+  --accent-soft: #282e48;
+  --shadow: 0 18px 65px #0005;
+  background: var(--bg);
+  color: var(--text);
+}
+[data-theme="dark"] .hero h1 {
+  color: var(--text);
+}
+[data-theme="dark"] .primary {
+  color: #151a31;
+  background: #919bef;
+  border-color: #919bef;
+}
+[data-theme="dark"] .primary:hover {
+  background: #a2aaf6;
+}
+[data-theme="dark"] .workspace-symbol,
+[data-theme="dark"] .document-icon {
+  background: #2a2e44;
+  border-color: #373d57;
+  color: #a3adde;
+}
+[data-theme="dark"] .selected,
+[data-theme="dark"] .side-nav > button.selected,
+[data-theme="dark"] .document-nav > button.selected {
+  background: #2a3048;
+  color: #a3aef0;
+}
+[data-theme="dark"] .demo-banner {
+  background: #232735;
+  border-color: #30364a;
+  color: #9da6c9;
+}
+[data-theme="dark"] .demo-banner button {
+  color: #a3aeea;
+}
+[data-theme="dark"] .auth-story {
+  background: #202638;
+}
+[data-theme="dark"] .preview-rail .selected {
+  background: #2a3048;
+}
+[data-theme="dark"] .product-preview {
+  border-color: var(--border);
+}
+[data-theme="dark"] .kind-code textarea {
+  color: #a3b0d4;
+}
+[data-theme="dark"] .notice.offline {
+  background: #362f24;
+  color: #d3b778;
+}
+[data-theme="dark"] .notice.error,
+[data-theme="dark"] .form-error {
+  background: #3c262d;
+  color: #e5a4ad;
+  border-color: #51353f;
+}
